@@ -1,0 +1,9 @@
+{
+  "name": "custom-sync",
+  "version": "0.1.0",
+  "private": true,
+  "description": "기존 패턴 기반 리듬 게임 레이턴시 보정 - HTML/JS/CSS 테스트 콘솔",
+  "scripts": {
+    "test": "node tests.js"
+  }
+}

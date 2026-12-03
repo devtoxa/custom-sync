@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>레이턴시 보정 테스트 콘솔</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">CS</div>
+      <div>
+        <h1>레이턴시 보정 테스트 콘솔</h1>
+        <p class="sub">기존 패턴 기반 · <code>rawError = actualInputTime − targetTime</code> (ms)</p>
+      </div>
+    </div>
+    <div class="topbar-meta">
+      <span class="pill ghost">median 기반</span>
+      <span class="pill ghost">miss ≠ 0ms</span>
+      <span class="pill ghost">1:1 매칭</span>
+      <a id="playLink" class="btn small" href="play.html" target="_blank" rel="noopener">낙하 노트 플레이 ↗</a>
+    </div>
+  </header>
+
+  <div class="gear-top">
+    <section class="card gear-card">
+      <div class="card-head">
+        <h2>입력 타이밍 · 노트 기어 뷰</h2>
+        <div class="legend">
+          <span><i class="dot early"></i>빠름 (Early)</span>
+          <span><i class="dot late-input"></i>느림 (Late)</span>
+          <span><i class="target-box"></i>기준 노트</span>
+        </div>
+      </div>
+      <div class="gear-toolbar">
+        <button id="btnGearPlay" class="btn small" disabled>재생</button>
+        <input id="gearScrub" type="range" min="0" max="1000" value="0" disabled aria-label="재생 위치" />
+        <span id="gearTime" class="gear-time mono">—</span>
+        <select id="gearSpeed" class="gear-speed" aria-label="재생 속도">
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+        <span id="gearReference" class="hint">기준: 현재 분석 notes</span>
+        <button id="btnLoadLastPlay" class="btn small">마지막 플레이 불러오기</button>
+      </div>
+      <p class="note">점선 노트는 기준 패턴의 targetTime(입력해야 할 지점), 색 노트는 실제 입력입니다. <strong class="early-time">파랑</strong>은 빠름, <strong class="in-time">빨강</strong>은 느림입니다. 기준은 오리지널일 수도, 플레이로 쌓인 커스텀 패턴일 수도 있습니다. 재생/스크럽으로 스크롤해 볼 수 있습니다.</p>
+      <canvas id="timingChart" aria-label="스크롤되는 노트 기어 타이밍 뷰"></canvas>
+    </section>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <section class="card">
+        <div class="card-head">
+          <h2>시나리오 생성기</h2>
+          <span class="hint">테스트 데이터</span>
+        </div>
+        <div class="field-grid">
+          <label class="field">
+            <span>노트 수</span>
+            <input id="sNoteCount" type="number" min="1" max="500" step="1" value="60" />
+          </label>
+          <label class="field">
+            <span>노트 간격 (ms)</span>
+            <input id="sInterval" type="number" min="60" step="10" value="320" />
+          </label>
+          <label class="field">
+            <span>평균 오차 (+, Late)</span>
+            <input id="sBias" type="number" step="1" value="12" />
+          </label>
+          <label class="field">
+            <span>흔들림 (±ms)</span>
+            <input id="sJitter" type="number" min="0" step="1" value="16" />
+          </label>
+          <label class="field">
+            <span>miss 비율</span>
+            <input id="sMiss" type="number" min="0" max="0.9" step="0.01" value="0.05" />
+          </label>
+          <label class="field">
+            <span>중복 입력 비율</span>
+            <input id="sDup" type="number" min="0" max="0.9" step="0.01" value="0.03" />
+          </label>
+          <label class="field span-2">
+            <span>시드</span>
+            <input id="sSeed" type="number" step="1" value="20261203" />
+          </label>
+        </div>
+        <button id="btnGenerate" class="btn primary">샘플 생성 &amp; 분석</button>
+        <p class="note">보정 전용 플레이 모드가 아니라, 필터링 파이프라인을 검증하기 위한 데이터 시뮬레이터입니다.</p>
+      </section>
+
+      <section class="card">
+        <h2>설정</h2>
+        <div class="field-grid one">
+          <label class="field">
+            <span>판정 윈도우 (ms)</span>
+            <input id="windowMs" type="number" min="0" step="1" value="150" />
+          </label>
+          <label class="field">
+            <span>최소 샘플 수</span>
+            <input id="minSamples" type="number" min="1" step="1" value="10" />
+          </label>
+        </div>
+        <p class="note">윈도우 경계는 포함(<code>|rawError| ≤ window</code>). 변경 시 즉시 재분석합니다.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>JSON 직접 입력</h2>
+          <span class="hint">{ notes, inputs }</span>
+        </div>
+        <textarea id="dataArea" spellcheck="false" rows="12"></textarea>
+        <button id="btnApplyJson" class="btn">JSON 적용</button>
+      </section>
+    </aside>
+
+    <main class="content">
+      <div id="errorBox" class="error" hidden></div>
+
+      <section class="result-head">
+        <div id="status"></div>
+        <div id="metrics" class="metrics"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>필터링 파이프라인</h2>
+          <span id="logLine" class="log mono"></span>
+        </div>
+        <div id="pipeline" class="pipeline"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>rawError 분포</h2>
+          <div class="legend">
+            <span><i class="dot early"></i>Early (−)</span>
+            <span><i class="dot late"></i>Late (+)</span>
+            <span><i class="dot offset"></i>offset</span>
+          </div>
+        </div>
+        <canvas id="histogram" aria-label="rawError 분포 히스토그램"></canvas>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>매칭된 샘플</h2>
+          <span id="sampleSummary" class="hint"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>노트</th>
+                <th>target (ms)</th>
+                <th>실제 입력 (ms)</th>
+                <th>rawError</th>
+                <th>잔여 오차*</th>
+                <th>판정</th>
+              </tr>
+            </thead>
+            <tbody id="sampleBody"></tbody>
+          </table>
+        </div>
+        <p class="note">* 잔여 오차 = <code>rawError − 적용 offset(반올림)</code>. offset 저장값은 반올림하지 않고, 적용 시점에 <code>Math.round</code> 한 곳에서만 변환합니다.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>스펙 테스트</h2>
+          <div class="test-actions">
+            <span id="testSummary" class="hint"></span>
+            <button id="btnRunTests" class="btn small">테스트 실행</button>
+          </div>
+        </div>
+        <ul id="testList" class="test-list"></ul>
+      </section>
+    </main>
+  </div>
+
+  <script src="calibration.js"></script>
+  <script src="tests.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

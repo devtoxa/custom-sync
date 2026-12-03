@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>낙하 노트 데모 — 레이턴시 보정</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="play.css" />
+</head>
+<body class="play-body">
+  <header class="topbar">
+    <div class="brand">
+      <a class="brand-link" href="index.html">
+        <div class="brand-mark">CS</div>
+        <div>
+          <h1>낙하 노트 데모</h1>
+          <p class="sub">4레인 · D F J K · <code>effectiveTarget = target + offset</code></p>
+        </div>
+      </a>
+    </div>
+    <div class="topbar-meta">
+      <a class="btn small" href="index.html">← 테스트 콘솔</a>
+    </div>
+  </header>
+
+  <main class="play-layout">
+    <section class="stage-card card">
+      <div class="mode-bar">
+        <div class="mode-tabs" role="group" aria-label="트랙 선택">
+          <button class="mode-tab" data-mode="original" aria-pressed="true">오리지널 트랙</button>
+          <button class="mode-tab" data-mode="custom" aria-pressed="false">커스텀 패턴</button>
+        </div>
+        <div class="mode-meta">
+          <div id="patternTabs" class="pattern-tabs" hidden aria-label="커스텀 패턴 목록"></div>
+          <span id="modeInfo" class="hint"></span>
+        </div>
+      </div>
+
+      <div class="stage-hud">
+        <div class="hud-item">
+          <span>SCORE</span>
+          <strong id="hudScore">0</strong>
+        </div>
+        <div class="hud-item">
+          <span>COMBO</span>
+          <strong id="hudCombo">0</strong>
+        </div>
+        <div class="hud-item">
+          <span>ACC</span>
+          <strong id="hudAccuracy">100.0%</strong>
+        </div>
+        <div class="hud-item">
+          <span>OFFSET</span>
+          <strong id="hudOffset">+0 ms</strong>
+        </div>
+        <div class="hud-actions">
+          <button id="btnMute" class="btn small" aria-pressed="true">소리 ON</button>
+          <button id="btnStart" class="btn primary small">시작</button>
+          <button id="btnRestart" class="btn small" disabled>재시작</button>
+        </div>
+      </div>
+
+      <div class="stage-wrap">
+        <canvas id="stage" aria-label="4레인 낙하 노트 게임"></canvas>
+        <div id="accOverlay" class="acc-overlay is-hidden" aria-hidden="true">
+          <div class="acc-label">ACCURACY</div>
+          <div id="accValue" class="acc-value">100.0%</div>
+        </div>
+        <div id="overlay" class="stage-overlay"></div>
+      </div>
+
+      <div class="judge-counts">
+        <span class="tag perfect">Perfect <b id="countPerfect">0</b></span>
+        <span class="tag great">Great <b id="countGreat">0</b></span>
+        <span class="tag good">Good <b id="countGood">0</b></span>
+        <span class="tag bad">Bad <b id="countBad">0</b></span>
+        <span class="tag miss">Miss <b id="countMiss">0</b></span>
+      </div>
+
+      <div class="stage-foot">
+        <span id="progressLabel" class="mono">READY</span>
+        <span class="hint">노트가 판정선에 닿을 때 입력 · 키 반복(오토리피트)은 무시</span>
+      </div>
+    </section>
+
+    <aside class="play-side">
+      <section class="card">
+        <h2>적용 offset</h2>
+        <div class="offset-form">
+          <input id="offsetInput" type="number" step="1" value="0" />
+          <button id="btnApplyOffset" class="btn small">적용</button>
+        </div>
+        <p class="note">저장값은 반올림하지 않고, 화면/판정에는 <code>Math.round</code> 적용값을 씁니다. 콘솔에서 계산한 offset도 이 화면으로 넘어옵니다.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>이번 플레이 분석</h2>
+          <span id="analysisHint" class="hint">플레이 후 표시</span>
+        </div>
+        <div id="analysis" class="analysis-empty">아직 플레이 기록이 없습니다.</div>
+      </section>
+
+      <section class="card">
+        <h2>판정 기준</h2>
+        <ul class="judge-list">
+          <li><span class="tag perfect">Perfect</span> ±30ms</li>
+          <li><span class="tag great">Great</span> ±65ms</li>
+          <li><span class="tag good">Good</span> ±110ms</li>
+          <li><span class="tag bad">Bad</span> ±150ms</li>
+          <li><span class="tag miss">Miss</span> 초과</li>
+        </ul>
+        <p class="note">판정은 <code>residual = actual − (target + offset)</code> 기준입니다. miss는 샘플에 넣지 않습니다.</p>
+      </section>
+
+      <section class="card">
+        <h2>참고</h2>
+        <p class="note">플레이를 마치면 입력한 키 타이밍으로 새 커스텀 패턴이 자동 저장됩니다. 오리지널이든 커스텀이든 그 패턴을 다시 플레이하면 그 기록으로 또 다른 패턴이 쌓입니다. 레인은 유지되고 입력 지점만 바뀝니다. 패턴과 선택 모드는 브라우저 localStorage에 저장됩니다.</p>
+        <p class="note">배경 음악은 Web Audio로 실시간 합성한 kick · snare · hat · bass · synth pad · piano이고, 키를 누르면 레인별 피아노 키 사운드가 납니다.</p>
+      </section>
+    </aside>
+  </main>
+
+  <script src="calibration.js"></script>
+  <script src="play.js"></script>
+</body>
+</html>
